@@ -120,9 +120,6 @@ module Kino::Vorbis
       cos_coeffs : Array(Float64),
       amp_scale : Float64,
     ) : Float64
-      p_val = 1.0
-      q_val = 1.0
-
       if @order.odd?
         p_val = 1.0 - cos_omega * cos_omega
         q_val = 0.25
