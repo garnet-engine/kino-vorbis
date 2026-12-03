@@ -1,0 +1,12 @@
+name: kino-vorbis
+version: 0.1.0
+description: Pure-Crystal Vorbis I (Ogg Vorbis) streaming audio encoder and decoder over IO streams
+crystal: ">= 1.19.1"
+license: MIT
+authors:
+  - Stephen Belanger <admin@stephenbelanger.com>
+
+dependencies:
+  kino-ogg:
+    github: garnet-engine/kino-ogg
+    branch: main
