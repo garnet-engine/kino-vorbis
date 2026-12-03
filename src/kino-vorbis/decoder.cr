@@ -157,15 +157,26 @@ module Kino::Vorbis
 
         reset_decode_state
         @first_audio_page = false
-        page_gp = decode_seek_landing_page
+        page_gp, saw_eos = decode_seek_landing_page
         if page_gp.nil?
           seek_from_start(start_pos, target)
           return
         end
 
+        # An EOS page may have trailing gapless-trimmed samples after page_gp,
+        # so its start granule cannot be inferred from (page_gp - page_frames).
+        # Back off to a preceding non-EOS page and advance forward cleanly.
+        if saw_eos
+          backoff *= 2_i64
+          next
+        end
+
         page_frames = (@pcm_buffer.size // @channels).to_i64
         page_start = page_gp - page_frames
-        if target >= page_start && target <= page_gp
+        if page_start < 0_i64
+          seek_from_start(start_pos, target)
+          return
+        elsif target >= page_start && target <= page_gp
           discard = (target - page_start).to_i32
           @pcm_offset = discard * @channels
           @current_frame = target
@@ -184,18 +195,18 @@ module Kino::Vorbis
       end
     end
 
-    private def decode_seek_landing_page : Int64?
+    private def decode_seek_landing_page : {Int64?, Bool}
       while pkt = read_next_stream_packet
         next if pkt.data.empty? || (pkt.data[0] & 0x01_u8) != 0_u8
 
         decode_audio_packet(pkt.data)
         if pkt.eos?
           @eos_reached = true
-          return pkt.granule_position >= 0 ? pkt.granule_position : nil
+          return {pkt.granule_position >= 0 ? pkt.granule_position : nil, true}
         end
-        return pkt.granule_position if pkt.granule_position >= 0
+        return {pkt.granule_position, false} if pkt.granule_position >= 0
       end
-      nil
+      {nil, false}
     end
 
     private def skip_decoded_frames(frames_to_skip : Int64) : Nil
